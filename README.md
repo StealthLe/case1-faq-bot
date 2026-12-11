@@ -6,11 +6,19 @@ MVP: ответ по базе знаний (KB v0.2, 26 статей) с цит�
 Стек: Python 3.15, aiogram 3.x, Telegram Bot API. Retrieval: keyword-overlap + порог (без LLM).
 
 ## Quickstart
+```bash
 python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
-# .env: BOT_TOKEN=<токен тестового бота>
+```
+Создай `.env` в корне (копия `.env.example`):
+```
+BOT_TOKEN=<токен тестового бота>
+```
+Запуск:
+```bash
 python -m src.bot
+```
 
 ## Состав
 kb/kb_v0.2.json — 26 статей; kb/KB_CHANGELOG.md
