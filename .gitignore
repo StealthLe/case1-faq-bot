@@ -3,3 +3,4 @@ __pycache__/
 .env
 logs/*.jsonl
 !logs/sample_run.jsonl
+!logs/run_v1_3.jsonl

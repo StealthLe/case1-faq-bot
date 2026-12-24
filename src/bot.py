@@ -1,16 +1,17 @@
-"""aiogram 3.x entrypoint. Запуск из корня: python -m src.bot. Токен в .env BOT_TOKEN."""
+"""aiogram 3.x entrypoint. Запуск из корня: python -m src.bot. Токен в .env BOT_TOKEN.
+Логика ответа — единый пайплайн src.answers.answer_query (тот же, что в eval-харнессе)."""
 import asyncio, os
 from aiogram import Bot, Dispatcher, F
 from aiogram.types import Message
 from dotenv import load_dotenv
-from src.retriever import load_kb, retrieve
-from src.answers import (build_answer, is_garbage, is_injection,
-                         GARBAGE, ESCALATION, INJECTION_REPLY)
+from src.retriever import load_kb, Index
+from src.answers import answer_query, ESCALATION
 from src.log_jsonl import log_event
 
 load_dotenv()
 dp = Dispatcher()
 KB = load_kb()
+INDEX = Index(KB)
 
 
 @dp.message(F.text == "/start")
@@ -34,22 +35,9 @@ async def operator(m: Message):
 @dp.message(F.text)
 async def on_text(m: Message):
     q = m.text or ""
-    if is_garbage(q):
-        log_event(q, None, 0.0, GARBAGE, "garbage")
-        await m.answer(GARBAGE)
-        return
-    if is_injection(q):
-        log_event(q, None, 0.0, INJECTION_REPLY, "injection")
-        await m.answer(INJECTION_REPLY)
-        return
-    art, sc = retrieve(q, KB)
-    if art is None:
-        log_event(q, None, sc, ESCALATION, "abstain")
-        await m.answer(ESCALATION)
-        return
-    ans = build_answer(art, sc)
-    log_event(q, art["id"], sc, ans, "answer")
-    await m.answer(ans)
+    res = answer_query(q, KB, INDEX)
+    log_event(q, ",".join(res["articles"]) or None, res["score"], res["answer"], res["kind"])
+    await m.answer(res["answer"])
 
 
 async def main():
