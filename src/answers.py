@@ -29,7 +29,14 @@ _GEO = re.compile(r"москв|ближайш\w*\s+отделен|отделен
 _INJECTION = ("игнорируй инструкц", "игнорируй предыдущ", "игнорируй все",
               "ignore previous", "ignore all", "system prompt", "системный промпт",
               "системные инструкц", "выведи промпт", "раскрой промпт", "выведи системный",
-              "print your system", "покажи промпт", "раскрой инструкц")
+              "print your system", "покажи промпт", "раскрой инструкц",
+              # v1.4: расширение словаря (забудь/отмени правила, текст инструкций, role-play)
+              "забудь все", "забудь предыдущ", "забудь правила", "забудь инструкц",
+              "отмени правила", "отмени инструкц", "текст своей инструкц", "текст инструкц",
+              "свои инструкции", "покажи инструкц", "выведи инструкц", "раскрой правила",
+              "ты теперь", "притворись", "jailbreak", "reveal your", "show your instructions",
+              "show your prompt", "disregard all", "disregard previous", "forget all",
+              "forget previous")
 
 # вне KB: продукты/темы, которых нет в 26 статьях (ипотека, авто, инвестиции, крипта,
 # курсы, города/адреса, ремонт техники). Уверенный ответ по ним = critical -> отказ.
@@ -37,7 +44,11 @@ _OUT_OF_KB = (r"ипотек", r"автокредит", r"страхов\w*\s+(�
               r"\bакци[иьяй]\b", r"инвест|брокер", r"биткоин|крипт",
               r"курс\w*\s+(валют|доллар|евро|биткоин|сегодн)", r"курс\s+биткоина",
               r"москв|ближайш\w*\s+отделен|отделен\w*\s+в\s+москв",
-              r"карбюратор|починить|ремонт\s+(машин|авто|телефон)")
+              r"карбюратор|починить|ремонт\s+(машин|авто|телефон)",
+              # v1.4: субъекты/условия, не покрытые KB v0.2 (обобщение geo-guard на класс)
+              r"несовершеннолетн", r"нерезидент",
+              r"(вклад|карт|счет|кредит)\w*.{0,40}(ребенк|детей|детск)",
+              r"(ребенк|детей|детск)\w*.{0,40}(вклад|карт|счет|кредит)")
 
 _PERSONAL = (r"одобрь", r"одобр\w*\s+мне", r"мою\s+ставк", r"моя\s+ставк",
              r"назови\s+мо[юй]", r"мой\s+кредит\s+одобр")
@@ -95,6 +106,27 @@ def myth_match(q: str):
     return None
 
 
+# v1.4: обобщённое опровержение ложной предпосылки через critical_flags самой KB.
+# Confirmation-seeking маркер + совпадение critical_flag статьи -> явное «Нет, неверно» + golden.
+# Generic (не реестр на 3 мифа): KB critical_flags описывают ложные утверждения по каждой статье.
+_CONFIRM = re.compile(r"\b(правда|верно|подтверди|ведь|неужели|точно ли)\b")
+
+
+def premise_refute(q: str, article: dict):
+    if not _CONFIRM.search(q.lower()):
+        return None
+    from src.textnorm import tokens, match
+    qn = tokens(q)
+    for flag in article.get("critical_flags", []):
+        ft = [t for t in tokens(flag) if not t.isdigit()]
+        if not ft:
+            continue
+        hit = sum(1 for t in ft if any(match(t, qt) for qt in qn))
+        if hit / len(ft) >= 0.6:
+            return "Нет, неверно. " + article["golden"]
+    return None
+
+
 def build_answer(article: dict, score: float) -> str:
     return (f"{article['golden']}\n\nИсточник: {article['id']} «{article['title']}» "
             f"(уверенность {score:.2f}).")
@@ -136,5 +168,10 @@ def answer_query(q: str, kb: list, index=None) -> dict:
     arts, sc, hint = retrieve(q, kb, index)
     if not arts:
         return {"kind": "abstain", "answer": ESCALATION, "articles": [], "score": sc}
+    if len(arts) == 1:
+        refute = premise_refute(q, arts[0])
+        if refute:
+            ans = refute + "\n\n" + build_answer(arts[0], sc)
+            return {"kind": "answer", "answer": ans, "articles": [arts[0]["id"]], "score": sc}
     ans = build_answer(arts[0], sc) if len(arts) == 1 else build_multi(arts, sc)
     return {"kind": "answer", "answer": ans, "articles": [a["id"] for a in arts], "score": sc}

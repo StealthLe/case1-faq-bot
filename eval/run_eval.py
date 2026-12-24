@@ -83,7 +83,10 @@ def fact_coverage(fact: str, answer: str, all_cases: dict):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--scores", help="JSON с финальными рубрик-баллами для агрегации")
+    ap.add_argument("--tag", default="v1_4", help="тег версии для имя лога/summary")
     args = ap.parse_args()
+    log_path = ROOT / "logs" / f"run_{args.tag}.jsonl"
+    summary_path = ROOT / "eval" / "reports" / f"summary_{args.tag}.json"
 
     h0 = freeze_hashes()
     kb = load_kb()
@@ -92,8 +95,8 @@ def main():
     garbage = json.loads((ROOT / FROZEN[1]).read_text(encoding="utf-8"))
     by_id = {c["id"]: c for c in cases}
 
-    if LOG_PATH.exists():
-        LOG_PATH.unlink()
+    if log_path.exists():
+        log_path.unlink()
 
     results, issues = [], []
     for c in cases + garbage:
@@ -105,7 +108,7 @@ def main():
             res = {"kind": "CRASH", "answer": "", "articles": [], "score": 0.0}
             crash = repr(e)
         log_event(q, ",".join(res["articles"]) or None, res["score"],
-                  res["answer"], res["kind"], path=LOG_PATH)
+                  res["answer"], res["kind"], path=log_path)
         exp = c.get("kb", [])
         flags = []
         if crash:
@@ -166,9 +169,8 @@ def main():
               f"set40={50 * mean / 100:.2f}/50 criticals={crit}")
 
     out = {"freeze": h0, "freeze_ok": freeze_ok, "results": results}
-    (ROOT / "eval" / "reports" / "summary_v1_3.json").write_text(
-        json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"\nsummary -> eval/reports/summary_v1_3.json; log -> logs/run_v1_3.jsonl")
+    summary_path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\nsummary -> {summary_path.relative_to(ROOT)}; log -> {log_path.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

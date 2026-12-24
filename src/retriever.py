@@ -15,7 +15,8 @@ from src.textnorm import tokenize, tokens, match, anchors
 
 KB_PATH = Path(__file__).resolve().parent.parent / "kb" / "kb_v0.2.json"
 
-THRESHOLD = 5.0        # минимум уверенности для ответа (калибровано на прогоне v1.3)
+THRESHOLD = 6.0        # минимум уверенности для ответа (v1.4: поднят для adversarial-маржи;
+                       # на сете 40 минимальный score ответа ~16 — регрессии нет)
 MARGIN_CONFLICT = 0.95  # top2/top1 >= этого при РАЗНЫХ доменах -> неоднозначно -> отказ
 TOP2_RATIO = 0.62      # второй ответ: score2 >= max(THRESHOLD, TOP2_RATIO*score1)
 MULTI_RE = re.compile(r"\bи\b|\bплюс\b|\bтакже\b|\bа еще\b|,", re.IGNORECASE)

@@ -4,3 +4,5 @@ __pycache__/
 logs/*.jsonl
 !logs/sample_run.jsonl
 !logs/run_v1_3.jsonl
+!logs/run_v1_4.jsonl
+blind/
